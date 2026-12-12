@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { snapshot, type Snapshot } from "../../sharing/models/state";
+import { projectKey, snapshot, type Snapshot } from "../../sharing/models/state";
 import type { Document, Source } from "../contract";
 import { digest } from "./documents";
 import { engine } from "./engine";
@@ -15,12 +15,26 @@ export async function project(root: string, source: Source) {
 }
 export type Project = Awaited<ReturnType<typeof project>>;
 
-export async function published(item: Project) {
+export type Mirror = Pick<Project, "root" | "key" | "cwd">;
+
+export async function published(item: Mirror) {
   try {
     return snapshot.parse(JSON.parse(await readFile(join(item.cwd, "published.json"), "utf8")));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
+  }
+}
+
+// Enumerate only plugin-owned mirrors. Callers decide which publications are visible.
+export async function* publications(home: Project, signal: AbortSignal) {
+  const parent = dirname(home.cwd);
+  for (const key of await readdir(parent)) {
+    signal.throwIfAborted();
+    if (!projectKey.safeParse(key).success) continue;
+    const target = { root: home.root, key, cwd: join(parent, key) };
+    const state = await published(target);
+    if (state) yield { target, state };
   }
 }
 

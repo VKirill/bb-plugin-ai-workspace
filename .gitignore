@@ -59,3 +59,8 @@ tmp/
 .claude/settings.local.json
 .claude/worktrees/
 # bb-project-folders:gitignore:end
+
+# Keep the roadmap alongside the tracked plan without publishing local AI state.
+!/.ai-factory/
+/.ai-factory/*
+!/.ai-factory/ROADMAP.md

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { engine } from "../../workspace/repositories/engine";
 import { digest } from "../../workspace/repositories/documents";
-import type { Project } from "../../workspace/repositories/projects";
+import type { Mirror } from "../../workspace/repositories/projects";
 
 const identity = z.object({ project_id: z.number().int().positive() });
 const response = z.object({
@@ -9,7 +9,7 @@ const response = z.object({
     content: z.tuple([z.object({ type: z.literal("text"), text: z.string() })]) }),
 });
 
-export async function readShared(item: Project, file: { path: string; digest: string }, signal: AbortSignal) {
+export async function readShared(item: Mirror, file: { path: string; digest: string }, signal: AbortSignal) {
   const run = (args: string[], input?: string) => engine(item.root, item.cwd, signal, args, input);
   const { project_id } = identity.parse(JSON.parse(await run(["context"])));
   const requests = [

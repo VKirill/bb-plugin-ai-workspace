@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
+import { createFakePluginHost, makeHostResponse, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "../server";
 
 test("never routes to a different machine or accepts a client URL", async () => {
@@ -24,4 +24,47 @@ test("never routes to a different machine or accepts a client URL", async () => 
   } finally {
     await harness.lifecycle.dispose();
   }
+});
+
+test("failed settings read never changes the grant; explicit off revokes it without a host", async () => {
+  const threadId = "first";
+  const projectId = "example";
+  const key = "bb-" + "a".repeat(24);
+  let unavailable = false;
+  let path = "/project";
+  const { bb, harness } = createFakePluginHost({
+    pluginId: "ai-workspace",
+    sdk: {
+      hosts: { list: async () => [makeHostResponse({ id: "mac", status: "connected" })] },
+      threads: { get: async () => {
+        if (unavailable) throw new Error("offline");
+        return makeThreadResponse({ id: threadId, projectId, environmentId: "env" });
+      } },
+      environments: { get: vi.fn(async () => ({
+        id: "env", projectId, hostId: "mac", path, status: "ready",
+        lifecycle: { phase: "active" }, hostLifecycle: "active",
+      })) },
+    },
+    experimental_callHostRpc: async () => ({ key, result: "approved" }),
+  });
+  const access = (mode?: string) => harness.behavior.callRpc("access", { threadId, mode });
+  const list = (id = threadId) => harness.behavior.callAgentTool("ai_workspace_list", {}, { threadId: id, projectId });
+  try {
+    plugin(bb);
+    expect(await access()).toBe("off");
+    expect(await access("groups")).toBe("groups");
+    unavailable = true;
+    await expect(access()).rejects.toThrow("offline");
+    unavailable = false;
+    expect(await access()).toBe("groups");
+    expect(await list()).toBe("approved");
+    expect(await list("other")).not.toBe("approved");
+    path = "/other";
+    expect(await list()).not.toBe("approved");
+    path = "/project";
+    unavailable = true;
+    expect(await access("off")).toBe("off");
+    unavailable = false;
+    expect(await list()).not.toBe("approved");
+  } finally { await harness.lifecycle.dispose(); }
 });

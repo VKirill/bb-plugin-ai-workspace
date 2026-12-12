@@ -6,6 +6,8 @@ import { expect, test, vi } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import { archiveName, newer, checksum, versionPattern } from "../src/modules/engine/models/release";
 import { verify } from "../src/modules/engine/repositories/github";
+import type { Action } from "../src/modules/workspace/contract";
+import type { Change } from "../src/modules/sharing/models/state";
 import entry from "../host";
 
 test("maps all five targets and refuses an unavailable CPU", () => {
@@ -105,6 +107,39 @@ test.runIf(process.env.AIW_NETWORK_TEST === "1")("installs, upgrades, rejects a 
       type: "manage", key, revision: view.revision, change: { type: "revoke", path: plan },
     } });
     await expect(read()).rejects.toThrow();
+
+    // The dependency picker lists all projects, but group access only includes current peers.
+    const addProject = async (projectId: string, group: string) => {
+      const other = { projectId, path: await mkdtemp(join(tmpdir(), "aiw-project-")) };
+      const call = (action: Action) =>
+        worker.experimental_call("workspace", { source: other, action });
+      const { key } = await call({ type: "preview" });
+      let state = await call({ type: "register", key, files: [] });
+      const manage = async (change: Change) => {
+        state = await call({ type: "manage", key, revision: state.revision, change });
+        return state;
+      };
+      await manage({ type: "join", group });
+      await manage({ type: "note", note: { label: projectId, content: "Group note" } });
+      return manage;
+    };
+    const peer = await addProject("peer", "Team");
+    await addProject("unrelated", "Other");
+    const fresh = await worker.experimental_call("workspace", { source, action: { type: "preview" } });
+    const joined = await worker.experimental_call("workspace", { source, action: {
+      type: "manage", key, revision: fresh.revision, change: { type: "join", group: "Team" },
+    } });
+    expect(joined.network?.peers).toHaveLength(3);
+    const groups = { ...query, mode: "groups" as const };
+    const visible = JSON.parse((await worker.experimental_call("context", groups)).result);
+    expect(visible).toHaveLength(1);
+    expect(visible[0].entries).toEqual([{ note: "peer", ref: expect.any(String) }]);
+    const ref = visible[0].entries[0].ref;
+    await expect(worker.experimental_call("context", { ...query, ref })).rejects.toThrow();
+    const readNote = () => worker.experimental_call("context", { ...groups, ref });
+    expect((await readNote()).result).toBe("Group note");
+    await peer({ type: "leave", group: "Team" });
+    await expect(readNote()).rejects.toThrow();
 
     const second = await pointer();
     await install();

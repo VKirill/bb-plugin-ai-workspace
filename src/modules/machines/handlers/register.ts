@@ -6,6 +6,20 @@ import { contract } from "../contract";
 
 export function register(bb: BbPluginApi) {
   const host = bb.hosts.experimental_client({ contract: hostContract });
+  // Keep paths, thread identifiers and document contents out of diagnostics.
+  async function trace<T>(action: string, run: () => Promise<T>): Promise<T> {
+    if (process.env.LOG_LEVEL !== "debug") return run();
+    const prefix = "[FIX:workspace] " + action;
+    bb.log.debug(prefix + " started");
+    try {
+      const result = await run();
+      bb.log.debug(prefix + " confirmed");
+      return result;
+    } catch (error) {
+      bb.log.debug(prefix + " failed: " + (error instanceof Error ? error.name : "unknown"));
+      throw error;
+    }
+  }
   async function machines(signal: AbortSignal) {
     const all = await bb.sdk.hosts.list({ type: "persistent", signal });
     return all.map(({ id, name, status }) => ({ id, name, online: status === "connected" }));
@@ -19,7 +33,8 @@ export function register(bb: BbPluginApi) {
     return host.call("context", query, { hostId, signal, timeoutMs: 35000 });
   });
   bb.rpc.register(contract, {
-    access: ({ threadId, mode }, ctx) => access(threadId, ctx.experimental_signal, mode),
+    access: ({ threadId, mode }, ctx) =>
+      trace("access:" + (mode ?? "lookup"), () => access(threadId, ctx.experimental_signal, mode)),
     machines: (_, context) => machines(context.experimental_signal),
     async folders({ hostId }, context) {
       const signal = context.experimental_signal;
@@ -32,7 +47,8 @@ export function register(bb: BbPluginApi) {
       const entry = (await folders(bb, hostId, signal)).get(folderId);
       if (!entry) throw new Error("Папка недоступна на выбранной машине.");
       const source = { projectId: entry.projectId, path: entry.path };
-      return host.call("workspace", { source, action }, { hostId, signal, timeoutMs: 30000 });
+      const operation = action.type === "manage" ? action.change.type : action.type;
+      return trace(operation, () => host.call("workspace", { source, action }, { hostId, signal, timeoutMs: 30000 }));
     },
     async engine({ action, hostId }, context) {
       const signal = context.experimental_signal;

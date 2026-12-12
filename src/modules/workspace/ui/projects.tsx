@@ -10,11 +10,13 @@ export function Projects({ hostId }: { hostId: string }) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderId, select] = useState("");
   const [view, show] = useState<View>();
+  const [impact, setImpact] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
 
   async function load(action?: Action) {
     setBusy(true);
+    setImpact(undefined);
     report("Запрашиваю сведения…");
     try {
       if (!action) {
@@ -26,6 +28,7 @@ export function Projects({ hostId }: { hostId: string }) {
       } else {
         const result = await rpc.call("workspace", { hostId, folderId, action });
         show(result);
+        if (action.type === "manage" && action.change.type === "impact") setImpact(action.change.id);
         report(action.type === "register" ? "Папка подключена." : "");
       }
     } catch (error) {
@@ -58,7 +61,7 @@ export function Projects({ hostId }: { hostId: string }) {
       </div> : <p>Подключайте папки по одной. Доступ к файлам по умолчанию закрыт.</p>}
       <p role="status" className="break-words text-muted-foreground">{message}</p>
       {view && <Documents key={view.key + view.revision} view={view} busy={busy} run={load} />}
-      {view?.state && view.network && <Sharing key={view.key} view={view} busy={busy} run={load} />}
+      {view?.state && view.network && <Sharing key={view.key} view={view} impact={impact} busy={busy} run={load} />}
     </div>
   </section>;
 }

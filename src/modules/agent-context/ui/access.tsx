@@ -1,38 +1,48 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
+import { Button } from "@/components/ui/button";
 import type { contract } from "../../machines/contract";
 import type { Mode } from "../contract";
 
 export function Access({ threadId }: { threadId: string }) {
   const rpc = useRpc<typeof contract>();
-  const [mode, setMode] = useState<Mode>("off");
-  const [busy, setBusy] = useState(true);
-  const [error, show] = useState("");
-  useEffect(() => {
-    let active = true;
-    rpc.call("access", { threadId }).then(result => { if (active) setMode(result); })
-      .catch(() => { if (active) show("Не удалось получить настройки чата."); })
-      .finally(() => { if (active) setBusy(false); });
-    return () => { active = false; };
+  const id = useId();
+  const request = useRef(0);
+  const [mode, setMode] = useState<Mode | "pending" | "unknown">("pending");
+
+  const refresh = useCallback(async (next?: Mode) => {
+    const current = ++request.current;
+    setMode("pending");
+    try {
+      const confirmed = await rpc.call("access", next ? { threadId, mode: next } : { threadId });
+      if (request.current === current) setMode(confirmed);
+    } catch {
+      // A timeout does not tell us whether the server saved the change.
+      if (request.current === current) setMode("unknown");
+    }
   }, [rpc, threadId]);
 
-  async function update(next: Mode) {
-    setBusy(true);
-    show("");
-    try { setMode(await rpc.call("access", { threadId, mode: next })); }
-    catch { show("Не удалось изменить доступ. Проверьте подключение папки и машины в AI Workspace."); }
-    finally { setBusy(false); }
-  }
+  useEffect(() => {
+    void refresh();
+    return () => { request.current++; };
+  }, [refresh]);
+
   return <div className="space-y-2 p-2 text-sm">
-    <label>Чтение в этом чате
-      <select disabled={busy} className="aiw-raised ml-2 rounded-lg p-1" value={mode}
-        onChange={e => update(e.target.value as Mode)}>
+    {mode === "pending" ? <p role="status">Проверяю доступ…</p> : mode === "unknown" ? <>
+      <p role="alert">Доступ неизвестен. Агент по-прежнему может читать ранее открытые материалы.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => refresh()}>Повторить</Button>
+        <Button size="sm" onClick={() => refresh("off")}>Отключить доступ</Button>
+      </div>
+    </> : <>
+      <label htmlFor={id}>Чтение в этом чате</label>
+      <select id={id} className="aiw-raised ml-2 rounded-lg p-1" value={mode}
+        onChange={e => refresh(e.target.value as Mode)}>
         <option value="off">Выключено</option>
         <option value="project">Только этот проект</option>
         <option value="groups">Проект и его группы</option>
       </select>
-    </label>
+    </>}
     <p>Агент сможет по запросу читать только открытые документы и заметки на этой машине.</p>
-    {error && <p role="alert">{error}</p>}
   </div>;
 }

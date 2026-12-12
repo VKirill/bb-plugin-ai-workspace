@@ -36,14 +36,18 @@ test("previews implicit files but only submits the selected AIF revision", async
   } finally { ui.unmount(); }
 });
 
-test("chat control starts disabled and updates only the current thread", async () => {
+async function chatPanel(access: (input: unknown) => string | Promise<string>) {
   const app = await loadPluginApp(() => import("../app"));
   const segment = app.threadContextSegments.find(s => s.id === "workspace-access")!;
-  const access = vi.fn((input: unknown) => (input as { mode?: string }).mode ?? "off");
-  const ui = renderSlot({ component: segment.details! }, {
+  return renderSlot({ component: segment.details! }, {
     threadId: "first", environment: { id: "env" }, projectId: "example",
     isExpanded: true, segments: [], onToggle: vi.fn(), toggleRef: vi.fn(), collapseRef: vi.fn(),
   }, { rpc: { access } });
+}
+
+test("chat control starts disabled and updates only the current thread", async () => {
+  const access = vi.fn((input: unknown) => (input as { mode?: string }).mode ?? "off");
+  const ui = await chatPanel(access);
   try {
     const control = await ui.findByRole("combobox") as HTMLSelectElement;
     await waitFor(() => expect(control.disabled).toBe(false));
@@ -51,5 +55,82 @@ test("chat control starts disabled and updates only the current thread", async (
     fireEvent.change(control, { target: { value: "project" } });
     await waitFor(() => expect(control.value).toBe("project"));
     expect(access).toHaveBeenLastCalledWith({ threadId: "first", mode: "project" });
+  } finally { ui.unmount(); }
+});
+
+test("failed access lookup stays unknown until a retry confirms the saved grant", async () => {
+  const access = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue("groups");
+  const ui = await chatPanel(access);
+  try {
+    await ui.findByRole("alert");
+    expect(ui.queryByRole("combobox")).toBeNull();
+    fireEvent.click(ui.getByRole("button", { name: "Повторить" }));
+    expect((await ui.findByRole("combobox") as HTMLSelectElement).value).toBe("groups");
+    expect(ui.queryByRole("alert")).toBeNull();
+    expect(access.mock.calls).toEqual([[{ threadId: "first" }], [{ threadId: "first" }]]);
+  } finally { ui.unmount(); }
+});
+
+test("a failed change does not claim that access is off; revocation can be retried", async () => {
+  const access = vi.fn().mockResolvedValueOnce("groups")
+    .mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce("off");
+  const ui = await chatPanel(access);
+  try {
+    const control = await ui.findByRole("combobox") as HTMLSelectElement;
+    await waitFor(() => expect(control.value).toBe("groups"));
+    fireEvent.change(control, { target: { value: "off" } });
+    await ui.findByRole("alert");
+    expect(ui.queryByRole("combobox")).toBeNull();
+    fireEvent.click(ui.getByRole("button", { name: "Отключить доступ" }));
+    expect((await ui.findByRole("combobox") as HTMLSelectElement).value).toBe("off");
+    expect(access).toHaveBeenLastCalledWith({ threadId: "first", mode: "off" });
+  } finally { ui.unmount(); }
+});
+
+test("only a successful impact query shows affected projects, until the next preview", async () => {
+  const app = await loadPluginApp(() => import("../app"));
+  const key = "bb-" + "a".repeat(24);
+  const peer = "bb-" + "b".repeat(24);
+  const network = {
+    peers: [{ key: peer, name: "Consumer" }], links: [], affected: [],
+    events: [{ id: 1, source: key, open: true, title: "Update" }],
+  };
+  const view = {
+    key, revision: "same", registered: true, files: [], skipped: [], network,
+    state: { name: "Source", shared: [], groups: [], notes: [] },
+  };
+  const workspace = vi.fn().mockResolvedValueOnce(view)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ ...view, network: { ...network, affected: [peer] } })
+    .mockRejectedValueOnce(new Error("timeout"))
+    .mockResolvedValue(view);
+  const ui = renderSlot(app.navPanels[0]!, { subPath: "" }, { rpc: {
+    machines: () => [{ id: "mac", name: "Mac", online: true }],
+    engine: () => ({ current: "1.7.0", latest: null, previous: null, system: "macOS" }),
+    folders: () => [{ id: "checkout:one", name: "Project" }], workspace,
+  } });
+  try {
+    fireEvent.click(await ui.findByRole("button", { name: "Mac" }));
+    fireEvent.click(await ui.findByRole("button", { name: "Показать папки BB" }));
+    fireEvent.change(await ui.findByRole("combobox"), { target: { value: "checkout:one" } });
+    const preview = ui.getByRole("button", { name: "Проверить папку" });
+    fireEvent.click(preview);
+    fireEvent.click(await ui.findByText(/События ·/));
+    const impact = await ui.findByRole("button", { name: "Кого затронуло" });
+    const empty = "Другие проекты не затронуты.";
+    fireEvent.click(impact);
+    await ui.findByText(/offline/);
+    expect(ui.queryByText(empty)).toBeNull();
+    fireEvent.click(impact);
+    await ui.findByText("Consumer · bbbbbb", { selector: "p" });
+    fireEvent.click(impact);
+    await ui.findByText(/timeout/);
+    expect(ui.queryByText("Consumer · bbbbbb", { selector: "p" })).toBeNull();
+    expect(ui.queryByText(empty)).toBeNull();
+    fireEvent.click(impact);
+    await ui.findByText(empty);
+    fireEvent.click(preview);
+    await waitFor(() => expect(ui.queryByText(/Запрашиваю/)).toBeNull());
+    expect(ui.queryByText(empty)).toBeNull();
   } finally { ui.unmount(); }
 });

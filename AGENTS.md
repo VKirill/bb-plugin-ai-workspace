@@ -16,3 +16,10 @@ Follow the BB Service workspace standards. Keep system docs in English, operator
 | `app.tsx` | `machines/ui` composes engine and workspace controls; `agent-context/ui` owns the chat segment. |
 | `server.ts` | `machines/handlers/register.ts` binds BB folders, machine routing and agent tools. |
 | `host.ts` | `machines/handlers/worker.ts` dispatches isolated operations to engine, workspace, sharing and agent-context services. |
+
+## Documentation
+
+| Document | Path | Description |
+|---|---|---|
+| README | [README.md](README.md) | Project registration, chat access and local checks |
+| Engine | [docs/engine.md](docs/engine.md) | Installation, isolation, rollback and release checks |

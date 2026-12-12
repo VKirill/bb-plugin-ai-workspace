@@ -1,8 +1,6 @@
-import { readdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import { engine } from "../../workspace/repositories/engine";
-import { published, type Project } from "../../workspace/repositories/projects";
-import { projectKey, type Change, type Network } from "../models/state";
+import { publications, type Project } from "../../workspace/repositories/projects";
+import type { Change, Network } from "../models/state";
 
 // These CLI views are tables in 1.7. Restrict parsing to the identifiers and
 // single-line titles created by this plugin. Never execute text from a cell.
@@ -11,21 +9,12 @@ function rows(output: string) {
     .map(line => line.split("|").slice(1, -1).map(s => s.trim()));
 }
 
-async function peers(item: Project) {
-  const parent = dirname(item.cwd);
-  const items: Network["peers"] = [];
-  for (const key of await readdir(parent)) {
-    if (!projectKey.safeParse(key).success) continue;
-    const state = await published({ ...item, key, cwd: join(parent, key) });
-    if (state) items.push({ key, name: state.name || key });
-  }
-  return items;
-}
-
 export async function graph(item: Project, signal: AbortSignal, change?: Change): Promise<Network> {
   const run = (...args: string[]) => engine(item.root, item.cwd, signal, args);
   const { key } = item;
-  const projects = await peers(item);
+  const projects: Network["peers"] = [];
+  for await (const { target, state } of publications(item, signal))
+    projects.push({ key: target.key, name: state.name || target.key });
   const links = rows(await run("link", "list", "--project", key))
     .filter(([, from, to, kind]) => kind === "depends_on" && (from === key || to === key))
     .map(([id, from, to]) => ({ id: Number(id), from, to }));

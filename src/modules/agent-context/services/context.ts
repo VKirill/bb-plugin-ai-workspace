@@ -1,8 +1,5 @@
-import { readdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { projectKey } from "../../sharing/models/state";
 import { digest } from "../../workspace/repositories/documents";
-import { project, published } from "../../workspace/repositories/projects";
+import { project, publications, published } from "../../workspace/repositories/projects";
 import type { Query } from "../contract";
 import { readShared } from "../repositories/read";
 
@@ -13,15 +10,13 @@ export async function agentContext(root: string, query: Query, signal: AbortSign
     throw new Error("Подключите эту папку в AI Workspace и разрешите чтение в чате.");
   if (!query.key) return { key: home.key, result: "" };
 
-  const parent = dirname(home.cwd);
-  const keys = query.mode === "groups" && own.groups.length ? await readdir(parent) : [home.key];
+  const candidates = query.mode === "groups" && own.groups.length
+    ? publications(home, signal) : [{ target: home, state: own }];
   const index = [];
-  for (const key of keys) {
+  for await (const { target, state } of candidates) {
     signal.throwIfAborted();
-    if (!projectKey.safeParse(key).success) continue;
-    const target = { ...home, key, cwd: join(parent, key) };
-    const state = key === home.key ? own : await published(target);
-    if (!state || (key !== home.key && !state.groups.some(g => own.groups.includes(g)))) continue;
+    const { key } = target;
+    if (key !== home.key && !state.groups.some(g => own.groups.includes(g))) continue;
     const entries = [];
     for (const file of state.shared) {
       const ref = digest(JSON.stringify([key, "file", file.path, file.digest]));

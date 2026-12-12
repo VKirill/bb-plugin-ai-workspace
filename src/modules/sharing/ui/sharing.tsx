@@ -6,20 +6,18 @@ import type { Change } from "../models/state";
 const control = "aiw-raised block w-full min-w-0 rounded-lg p-2";
 const row = "flex flex-wrap items-center justify-between gap-2 break-all";
 
-export function Sharing({ view, busy, run }: { view: View; busy: boolean; run: (a: Action) => Promise<boolean> }) {
+export function Sharing({ view, impact, busy, run }: {
+  view: View; impact?: number; busy: boolean; run: (a: Action) => Promise<boolean>;
+}) {
   const [label, setLabel] = useState("");
   const [content, setContent] = useState("");
-  const [impact, setImpact] = useState<number>();
   const { state, network, key, revision } = view;
   if (!state || !network) return null;
   const name = (id: string) => {
     const peer = network.peers.find(p => p.key === id);
     return peer ? peer.name + " · " + id.slice(-6) : id;
   };
-  const change = async (change: Change) => {
-    setImpact(change.type === "impact" ? change.id : undefined);
-    return run({ type: "manage", key, revision, change });
-  };
+  const change = (change: Change) => run({ type: "manage", key, revision, change });
   const outgoing = network.links.filter(l => l.from === key);
   const incoming = network.links.filter(l => l.to === key);
   const available = network.peers.filter(p => p.key !== key && !outgoing.some(l => l.to === p.key));
