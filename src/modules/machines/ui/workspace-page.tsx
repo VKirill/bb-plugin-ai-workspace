@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
-import type { Machine, contract } from "../../machines/contract";
-import type { Command, EngineStatus } from "../contract";
-import { EngineCard } from "./engine-card";
+import type { Machine, contract } from "../contract";
+import type { Command, EngineStatus } from "../../engine/contract";
+import { Projects } from "../../workspace/ui/projects";
+import { EngineCard } from "../../engine/ui/engine-card";
 
 const progress = {
   status: "Читаю сведения о машине…",
@@ -89,6 +90,7 @@ export function WorkspacePage() {
         <p role="status" aria-live="polite" className="break-words text-sm text-muted-foreground">{message}</p>
         {selected && state && <EngineCard name={selected.name} state={state} busy={busy}
           run={action => run(selected, action)} />}
+        {selected && state?.current && <Projects key={selected.id} hostId={selected.id} />}
       </div>
     </div>
   );

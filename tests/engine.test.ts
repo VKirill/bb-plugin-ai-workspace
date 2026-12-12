@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -80,6 +80,32 @@ test.runIf(process.env.AIW_NETWORK_TEST === "1")("installs, upgrades, rejects a 
     expect(await pointer()).toBe(first);
     rejectUpdate = false;
     expect(await install()).toMatchObject({ current: "1.7.0", previous: "1.6.0" });
+    const source = { projectId: "demo", path: await mkdtemp(join(tmpdir(), "aiw-project-")) };
+    await mkdir(join(source.path, ".ai-factory"));
+    const plan = ".ai-factory/PLAN.md";
+    await writeFile(join(source.path, plan), "Published plan");
+    await writeFile(join(source.path, "README.md"), "Not shared");
+    const preview = await worker.experimental_call("workspace", { source, action: { type: "preview" } });
+    const { key } = preview;
+    expect(preview.files.find(f => f.path === "README.md")?.implicit).toBe(true);
+    const files = preview.files.filter(f => f.path === plan).map(({ path, digest }) => ({ path, digest }));
+    const register = () => worker.experimental_call("workspace", { source, action: { type: "register", key, files } });
+    await writeFile(join(source.path, plan), "Changed after preview");
+    await expect(register()).rejects.toThrow();
+    await writeFile(join(source.path, plan), "Published plan");
+    const view = await register();
+    expect((await readdir(source.path)).sort()).toEqual([".ai-factory", "README.md"]);
+    const query = { source, key, mode: "project" as const };
+    const index = await worker.experimental_call("context", query);
+    const [{ entries }] = JSON.parse(index.result);
+    expect(entries.map((e: { document: string }) => e.document)).toEqual([plan]);
+    const read = () => worker.experimental_call("context", { ...query, ref: entries[0].ref });
+    expect((await read()).result).toBe("Published plan");
+    await worker.experimental_call("workspace", { source, action: {
+      type: "manage", key, revision: view.revision, change: { type: "revoke", path: plan },
+    } });
+    await expect(read()).rejects.toThrow();
+
     const second = await pointer();
     await install();
     expect(await pointer()).toBe(second);

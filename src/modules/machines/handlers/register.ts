@@ -1,5 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { hostContract } from "../../engine/contract";
+import { hostContract } from "../host-contract";
+import { registerAgent } from "../../agent-context/handlers/register";
+import { folders } from "../services/folders";
 import { contract } from "../contract";
 
 export function register(bb: BbPluginApi) {
@@ -8,12 +10,33 @@ export function register(bb: BbPluginApi) {
     const all = await bb.sdk.hosts.list({ type: "persistent", signal });
     return all.map(({ id, name, status }) => ({ id, name, online: status === "connected" }));
   }
+  async function requireOnline(hostId: string, signal: AbortSignal) {
+    const target = (await machines(signal)).find(item => item.id === hostId);
+    if (!target?.online) throw new Error("Машина недоступна. Обновите список машин.");
+  }
+  const access = registerAgent(bb, async (hostId, query, signal) => {
+    await requireOnline(hostId, signal);
+    return host.call("context", query, { hostId, signal, timeoutMs: 35000 });
+  });
   bb.rpc.register(contract, {
+    access: ({ threadId, mode }, ctx) => access(threadId, ctx.experimental_signal, mode),
     machines: (_, context) => machines(context.experimental_signal),
+    async folders({ hostId }, context) {
+      const signal = context.experimental_signal;
+      await requireOnline(hostId, signal);
+      return Array.from(await folders(bb, hostId, signal), ([id, { name }]) => ({ id, name }));
+    },
+    async workspace({ hostId, folderId, action }, context) {
+      const signal = context.experimental_signal;
+      await requireOnline(hostId, signal);
+      const entry = (await folders(bb, hostId, signal)).get(folderId);
+      if (!entry) throw new Error("Папка недоступна на выбранной машине.");
+      const source = { projectId: entry.projectId, path: entry.path };
+      return host.call("workspace", { source, action }, { hostId, signal, timeoutMs: 30000 });
+    },
     async engine({ action, hostId }, context) {
       const signal = context.experimental_signal;
-      const target = (await machines(signal)).find(item => item.id === hostId);
-      if (!target?.online) throw new Error("Машина недоступна. Обновите список машин.");
+      await requireOnline(hostId, signal);
       return host.call("engine", { action }, { hostId, signal, timeoutMs: 120000 });
     },
   });

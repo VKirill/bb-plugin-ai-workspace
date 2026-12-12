@@ -15,7 +15,7 @@ status: in progress
 
 ## Workspace management
 
-- [ ] Register selected BB folders and checkouts with a preview of implicit shares.
-- [ ] Manage groups, documents, notes and dependencies. Show affected services and events.
-- [ ] Add scoped read-only agent tools, per-chat controls and optional AIF integration.
-- [ ] Verify on the three clean OS benches and test the live UI before rollout.
+- [x] Register selected BB folders and checkouts with a preview of implicit shares.
+- [x] Manage groups, documents, notes and dependencies. Show affected services and events.
+- [x] Add scoped read-only agent tools, per-chat controls and optional AIF integration.
+- [~] Verify on the three clean OS benches and test the live UI before rollout. <!-- in-progress -->
