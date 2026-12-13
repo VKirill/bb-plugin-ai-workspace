@@ -1,6 +1,6 @@
 ---
 title: AI Workspace for BB
-status: in progress
+status: active
 tags: [bb-plugin, typescript]
 ---
 # AI Workspace for BB
@@ -8,7 +8,7 @@ tags: [bb-plugin, typescript]
 A standalone control panel for the original [lee-to/ai-workspace](https://github.com/lee-to/ai-workspace) program. The BB plugin and the upstream engine update independently. This repository does not contain a fork or a copy of the upstream program.
 
 > [!IMPORTANT]
-> Development build. Installing the engine shares nothing. Registration and document approval are separate from granting read access to a chat.
+> Installing the engine shares nothing. Registration and document approval are separate from granting read access to a chat.
 
 ## Operator workflow
 

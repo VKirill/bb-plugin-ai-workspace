@@ -1,6 +1,6 @@
 ---
 title: Engine lifecycle
-status: in progress
+status: active
 tags: [host, releases]
 ---
 # Machine-local engine lifecycle
@@ -24,6 +24,7 @@ Rollback       → Probe previous binary → Switch selection
 - [x] Verify the install, upgrade, bad checksum and rollback sequence with official archives on Apple Silicon.
 - [x] Baseline: `aadbb63` passed 18/18 bench steps on each of Linux, macOS and Windows. The standard bench does not run the optional network test.
 - [x] Baseline: the isolated macOS BB panel at `6c40329` installed 1.7.0, registered a project, shared a plan, joined a group and revoked access.
-- [ ] Repeat the clean benches on the release candidate. Check the actual BB panel after a disconnect: retry an unknown grant, explicitly disable it and repeat an impact lookup after reconnecting.
+- [x] `254b3a6` passed 18/18 clean bench steps on each of Linux, macOS and Windows on BB 0.52.0 (Node 24.15.0) using a Git bundle of the pushed revision.
+- [x] Verified the live isolated macOS BB 0.52.0 panel at `254b3a6` across real server disconnects and reconnects: impact lookup shows an error offline (never a false empty result) and succeeds after reconnect; chat access enters the unknown state offline, restores the confirmed grant on retry, explicitly disables access to off, and persists off across page reload.
 
 See [operator instructions](../README.md) and the [roadmap](../.ai-factory/ROADMAP.md).

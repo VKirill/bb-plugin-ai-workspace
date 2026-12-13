@@ -1,7 +1,7 @@
 ---
 title: AI Workspace for BB
 owner: VKirill
-status: in progress
+status: done
 ---
 # Project Roadmap
 
@@ -13,7 +13,7 @@ status: in progress
 - [x] **Engine management** — explicit machine selection, verified installation, updates and binary rollback.
 - [x] **Workspace management** — approved snapshots, groups, notes, dependencies and service events.
 - [x] **Chat access** — thread-scoped read-only tools and optional AI Factory documents.
-- [ ] **Release readiness** — verify the corrected build on three clean systems and test reconnection in an isolated BB before rollout.
+- [x] **Release readiness** — verified `254b3a6` on three clean systems (18/18 steps each on Linux, macOS and Windows) and tested disconnect/reconnect in an isolated BB 0.52.0 before rollout.
 
 ## Completed
 
@@ -23,5 +23,6 @@ status: in progress
 | Engine management | 2026-12-12 |
 | Workspace management | 2026-12-12 |
 | Chat access | 2026-12-12 |
+| Release readiness | 2026-12-13 |
 
 The [implementation plan](PLAN.md) records the baseline evidence. [Release checks](../docs/engine.md#verification-before-rollout) apply to the candidate, not an earlier revision.
