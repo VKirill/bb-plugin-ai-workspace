@@ -16,7 +16,7 @@ The plugin does not fork the upstream Rust code. Its releases and the engine's r
 
 - First milestone: native BB panel, explicit machine selection, verified download, isolated activation, previous binary recovery.
 - Project controls: register a BB folder or checkout on its machine. Review and approve individual document snapshots, manage groups, notes, dependencies and service events.
-- Chat controls: opt into project-only or group reads per thread. The BB tools list approved items and read one reference at a time. Optional AI Factory discovery reads existing Markdown, without creating preset files.
+- Chat & cross-machine research: new chats default to cross-machine read-only research (`all`) over explicitly approved documents and notes across all BB machines (online live + verified BB server cache for offline machines). Per-chat controls can narrow to `groups`, `project`, or `off`. Available via `bb ai-workspace` CLI and native tools `ai_workspace_list`, `ai_workspace_search`, `ai_workspace_read`. Optional AI Factory discovery reads existing Markdown without creating preset files.
 - AI Factory guides development here. Runtime integration with AIF Helper, Project Folders and Hindsight must remain optional.
 - No implicit access to projects, credentials, personal chat history or the user's global AI Workspace database.
 

@@ -18,12 +18,17 @@ test("previews implicit files but only submits the selected AIF revision", async
     rpc: {
       machines: () => [{ id: "mac", name: "Mac", online: true }],
       engine: () => ({ current: "1.7.0", latest: null, previous: null, system: "macOS" }),
-      folders: () => [{ id: "checkout:one", name: "Project" }], workspace,
+      folders: () => [
+        { id: "folder:other", name: "Other · /work/other" },
+        { id: "checkout:one", name: "Project · /work/ai-workspace" },
+      ],
+      workspace,
     },
   });
   try {
     fireEvent.click(await ui.findByRole("button", { name: "Mac" }));
     fireEvent.click(await ui.findByRole("button", { name: "Показать папки BB" }));
+    fireEvent.change(await ui.findByRole("searchbox", { name: /Поиск папки/ }), { target: { value: "ai-workspace" } });
     fireEvent.change(await ui.findByRole("combobox"), { target: { value: "checkout:one" } });
     expect(workspace).not.toHaveBeenCalled();
     fireEvent.click(ui.getByRole("button", { name: "Проверить папку" }));
@@ -45,13 +50,13 @@ async function chatPanel(access: (input: unknown) => string | Promise<string>) {
   }, { rpc: { access } });
 }
 
-test("chat control starts disabled and updates only the current thread", async () => {
-  const access = vi.fn((input: unknown) => (input as { mode?: string }).mode ?? "off");
+test("chat control starts with cross-machine all mode and updates only the current thread", async () => {
+  const access = vi.fn((input: unknown) => (input as { mode?: string }).mode ?? "all");
   const ui = await chatPanel(access);
   try {
     const control = await ui.findByRole("combobox") as HTMLSelectElement;
     await waitFor(() => expect(control.disabled).toBe(false));
-    expect(control.value).toBe("off");
+    expect(control.value).toBe("all");
     fireEvent.change(control, { target: { value: "project" } });
     await waitFor(() => expect(control.value).toBe("project"));
     expect(access).toHaveBeenLastCalledWith({ threadId: "first", mode: "project" });

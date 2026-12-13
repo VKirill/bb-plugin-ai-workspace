@@ -6,11 +6,11 @@ import "./app.css";
 export default definePluginApp(app => {
   app.slots.experimental_threadContextSegment({
     id: "workspace-access", title: "AI Workspace", group: "ai-workspace",
-    useVisible: ({ environment }) => !!environment,
+    useVisible: () => true,
     summary: ({ isExpanded, onToggle, toggleRef }) =>
       <button ref={toggleRef} aria-expanded={isExpanded} onClick={onToggle}>Workspace</button>,
     details: ({ isExpanded, threadId, environment }) =>
-      isExpanded ? <Access key={threadId + ":" + environment?.id} threadId={threadId} /> : null,
+      isExpanded ? <Access key={threadId + ":" + (environment?.id ?? "any")} threadId={threadId} /> : null,
   });
   app.slots.navPanel({
     id: "workspace", path: "workspace", title: "AI Workspace",

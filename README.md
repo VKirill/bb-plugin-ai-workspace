@@ -18,14 +18,23 @@ A standalone control panel for the original [lee-to/ai-workspace](https://github
 
 ## Connect a project
 
-1. Choose **Показать папки BB**, select a folder or checkout and click **Проверить папку**. Expand **Текст файла** to review each proposed file, including upstream defaults and optional AI Factory documents.
-2. Select the files to publish or choose **Подключить без документов**. The plugin copies only approved versions. To publish an edit, preview it again and select **Открыть эту версию**. Use **Закрыть доступ** to revoke a snapshot.
-3. In **Группы**, joining a group makes published snapshots and notes available to its members on the same machine. **Карта зависимостей** is separate: linking projects does not grant document access.
+1. Choose **Показать папки BB**, filter by name or path in **Поиск папки или пути**, select a folder or checkout and click **Проверить папку**. Expand **Текст файла** to review each proposed file, including upstream defaults and optional AI Factory documents.
+2. Select the files to publish or choose **Подключить без документов**. The plugin copies only approved versions. To publish an edit, preview it again and select **Открыть эту версию**. Use **Закрыть доступ** to revoke a snapshot (this also removes it from the BB server offline cache immediately).
+3. In **Группы**, joining a group makes published snapshots and notes available to group members across BB machines. **Карта зависимостей** is separate: linking projects does not grant document access.
 4. Use **События** to announce a change and **Кого затронуло** to check its impact. An error is not an empty result. Retry the check after reconnecting.
 
-## Control chat access
+## Cross-machine research & chat access
 
-Expand **Workspace** in the chat. The default is **Выключено**. Choose **Только этот проект** or **Проект и его группы** for a registered checkout. The read-only tools `ai_workspace_list` and `ai_workspace_read` list approved references and read one at a time. Leaving the last shared group revokes access to that peer's references.
+Expand **Workspace** in any chat. The default is **Все одобренные проекты (все машины)** — read-only research across explicitly approved documents and notes on all BB machines. Unapproved files always stay closed. Online machines are queried live; offline machines serve their approved documents and notes from the verified BB server cache.
+
+You can narrow or disable any chat at any time: **Проект и группы (все машины)**, **Только этот проект**, or **Выключено**.
+
+Agents and operators can use the read-only BB CLI command or native tools:
+
+- `bb ai-workspace status` — show current chat access mode and online/cached machines
+- `bb ai-workspace list [--machine <name>] [--project <name>] [--group <name>]` (tool: `ai_workspace_list`)
+- `bb ai-workspace search <query> [--machine <name>] [--project <name>] [--group <name>] [--limit <n>]` (tool: `ai_workspace_search`)
+- `bb ai-workspace read <ref>` (tool: `ai_workspace_read`)
 
 > [!WARNING]
 > **Доступ неизвестен** means BB could not confirm the setting. The previous grant may still apply. Use **Повторить** to reload it or **Отключить доступ** to revoke it. Confirm the selector shows **Выключено**.

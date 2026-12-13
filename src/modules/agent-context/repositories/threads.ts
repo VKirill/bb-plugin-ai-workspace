@@ -2,7 +2,11 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { mode } from "../contract";
 
-const grant = z.object({ binding: z.string(), key: z.string(), mode });
+const grant = z.object({
+  mode,
+  binding: z.string().optional(),
+  key: z.string().optional(),
+});
 
 export function threadStore(bb: BbPluginApi) {
   const kv = bb.storage.kv;

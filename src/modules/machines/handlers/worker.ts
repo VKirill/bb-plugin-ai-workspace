@@ -1,6 +1,6 @@
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import { hostContract } from "../host-contract";
-import { agentContext } from "../../agent-context/services/context";
+import { agentContext, hostCatalog } from "../../agent-context/services/context";
 import { workspace } from "../../workspace/services/manage";
 import { manage } from "../../engine/services/manage";
 
@@ -11,9 +11,11 @@ export const worker = experimental_defineHostEntry({
   handlers: {
     async context(query, { signal, experimental_paths: paths }) {
       if (writing) throw new Error("Машина занята.");
-      writing = true;
-      try { return await agentContext(paths.dataDir, query, signal); }
-      finally { writing = false; }
+      return agentContext(paths.dataDir, query, signal);
+    },
+    async catalog(query, { signal, experimental_paths: paths }) {
+      if (writing) throw new Error("Машина занята.");
+      return hostCatalog(paths.dataDir, query, signal);
     },
     async workspace({ source, action }, { signal, experimental_paths: paths }) {
       if (writing) throw new Error("Дождитесь завершения операции на машине.");

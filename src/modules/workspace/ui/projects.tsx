@@ -8,11 +8,17 @@ import type { Action, Folder, View } from "../contract";
 export function Projects({ hostId }: { hostId: string }) {
   const rpc = useRpc<typeof contract>();
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [query, setQuery] = useState("");
   const [folderId, select] = useState("");
   const [view, show] = useState<View>();
   const [impact, setImpact] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
+
+  const needle = query.trim().toLowerCase();
+  const visibleFolders = needle
+    ? folders.filter(f => f.name.toLowerCase().includes(needle) || f.id === folderId)
+    : folders;
 
   async function load(action?: Action) {
     setBusy(true);
@@ -22,6 +28,7 @@ export function Projects({ hostId }: { hostId: string }) {
       if (!action) {
         const list = await rpc.call("folders", { hostId });
         setFolders(list);
+        setQuery("");
         select("");
         show(undefined);
         report(list.length ? "" : "На машине нет доступных папок BB.");
@@ -47,17 +54,24 @@ export function Projects({ hostId }: { hostId: string }) {
       </Button>
     </div>
     <div className="aiw-panel-body space-y-3">
-      {folders.length ? <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1 basis-52">Папка или рабочая копия
-          <select className="aiw-raised mt-1 block w-full rounded-lg p-2" disabled={busy} value={folderId}
-            onChange={event => { select(event.target.value); show(undefined); report(""); }}>
-            <option value="">Выберите проект</option>
-            {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>
+      {folders.length ? <div className="space-y-2">
+        <label className="block">Поиск папки или пути
+          <input className="aiw-raised mt-1 block w-full rounded-lg p-2" type="search" disabled={busy}
+            placeholder="Например: ai-workspace или selfystudio" value={query}
+            onChange={event => setQuery(event.target.value)} />
         </label>
-        <Button size="sm" disabled={busy || !folderId} onClick={() => load({ type: "preview" })}>
-          Проверить папку
-        </Button>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 flex-1 basis-52">Папка или рабочая копия ({visibleFolders.length} из {folders.length})
+            <select className="aiw-raised mt-1 block w-full rounded-lg p-2" disabled={busy} value={folderId}
+              onChange={event => { select(event.target.value); show(undefined); report(""); }}>
+              <option value="">Выберите проект</option>
+              {visibleFolders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>
+          </label>
+          <Button size="sm" disabled={busy || !folderId} onClick={() => load({ type: "preview" })}>
+            Проверить папку
+          </Button>
+        </div>
       </div> : <p>Подключайте папки по одной. Доступ к файлам по умолчанию закрыт.</p>}
       <p role="status" className="break-words text-muted-foreground">{message}</p>
       {view && <Documents key={view.key + view.revision} view={view} busy={busy} run={load} />}

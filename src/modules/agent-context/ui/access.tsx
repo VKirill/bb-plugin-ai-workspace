@@ -38,11 +38,12 @@ export function Access({ threadId }: { threadId: string }) {
       <label htmlFor={id}>Чтение в этом чате</label>
       <select id={id} className="aiw-raised ml-2 rounded-lg p-1" value={mode}
         onChange={e => refresh(e.target.value as Mode)}>
-        <option value="off">Выключено</option>
+        <option value="all">Все одобренные проекты (все машины)</option>
+        <option value="groups">Проект и группы (все машины)</option>
         <option value="project">Только этот проект</option>
-        <option value="groups">Проект и его группы</option>
+        <option value="off">Выключено</option>
       </select>
     </>}
-    <p>Агент сможет по запросу читать только открытые документы и заметки на этой машине.</p>
+    <p>Агент читает только одобренные документы и заметки. Машины не в сети отдаются из кэша сервера BB.</p>
   </div>;
 }
