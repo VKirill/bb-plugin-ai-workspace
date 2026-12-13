@@ -5,6 +5,8 @@ tags: [bb-plugin, typescript]
 ---
 # AI Workspace for BB
 
+![AI Workspace — Cross-machine knowledge for BB](docs/preview.png)
+
 A standalone control panel for the original [lee-to/ai-workspace](https://github.com/lee-to/ai-workspace) program. The BB plugin and the upstream engine update independently. This repository does not contain a fork or a copy of the upstream program.
 
 > [!IMPORTANT]

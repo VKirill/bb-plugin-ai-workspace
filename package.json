@@ -1,11 +1,16 @@
 {
   "name": "bb-plugin-ai-workspace",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "keywords": [
-    "bb",
     "bb-plugin",
-    "ai-workspace"
+    "ai-workspace",
+    "context",
+    "cross-machine",
+    "knowledge",
+    "documentation",
+    "dependencies",
+    "research"
   ],
   "engines": {
     "bb": ">=0.52",
@@ -13,13 +18,24 @@
   },
   "bb": {
     "name": "AI Workspace",
-    "description": "Install and update the official AI Workspace engine on BB machines.",
+    "description": "Search approved docs and notes across all your BB machines, manage the AI Workspace engine, and track project dependencies.",
     "branding": {
       "icon": "Boxes"
     },
     "server": "./server.ts",
     "app": "./app.tsx",
     "host": "./host.ts"
+  },
+  "bbMarketplace": {
+    "category": "memory-and-context",
+    "secondaryCategories": [
+      "command-line",
+      "agents-and-providers"
+    ],
+    "screenshots": [
+      "./screenshots/workspace-panel.png",
+      "./screenshots/chat-access.png"
+    ]
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.1",
