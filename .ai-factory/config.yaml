@@ -287,7 +287,7 @@ git:
   # If false, /aif-plan full and /aif-plan ultra still create plan artifacts
   # but stay on the current branch (using slug-named artifacts in no-git mode)
   # Default: true when git is enabled
-  create_branches: true
+  create_branches: false
 
   # Branch name prefix for new features
   # Applies only when create_branches = true
@@ -299,7 +299,7 @@ git:
   #   - /aif-commit ends after successful local commit
   #   - no "Push to remote?" prompt is shown
   # Default: false
-  skip_push_after_commit: true
+  skip_push_after_commit: false
   strict_base_update: false
 
 # =============================================================================
