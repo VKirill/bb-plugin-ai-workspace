@@ -1,11 +1,12 @@
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createHash } from "node:crypto";
+import { delimiter, join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
-import { archiveName, newer, checksum, versionPattern } from "../src/modules/engine/models/release";
+import { archiveName, compatibleVersion, newer, checksum, parseEngineVersion, versionPattern } from "../src/modules/engine/models/release";
 import { verify } from "../src/modules/engine/repositories/github";
+import { engine as runEngine } from "../src/modules/workspace/repositories/engine";
 import type { Action } from "../src/modules/workspace/contract";
 import type { Change } from "../src/modules/sharing/models/state";
 import entry from "../host";
@@ -23,6 +24,13 @@ test("uses numeric stable releases without automatic downgrades", () => {
   expect(newer("1.9.9", "1.10.0")).toBe(false);
   expect(newer("1.9.9", "1.9.9")).toBe(false);
   for (const tag of ["1.0.0-rc", "1.1", "../x", "01.2.3"]) expect(versionPattern.test(tag)).toBe(false);
+  expect(parseEngineVersion("ai-workspace 1.5.0\n")).toBe("1.5.0");
+  expect(parseEngineVersion("ai-workspace 1.7.0")).toBe("1.7.0");
+  expect(parseEngineVersion("other 1.7.0")).toBeNull();
+  expect(compatibleVersion("1.5.0")).toBe(false);
+  expect(compatibleVersion("1.6.9")).toBe(false);
+  expect(compatibleVersion("1.7.0")).toBe(true);
+  expect(compatibleVersion("2.0.0")).toBe(true);
 });
 
 test("requires an exact, unique checksum and matching bytes", () => {
@@ -55,6 +63,113 @@ test("fresh machine needs no network and has no rollback", async () => {
   } finally {
     network.mockRestore();
     await worker.experimental_dispose();
+  }
+});
+
+test.skipIf(process.platform === "win32")("detects an existing system ai-workspace binary without activating it", async () => {
+  const { worker } = await sandbox();
+  const fakeBin = await mkdtemp(join(tmpdir(), "aiw-sysbin-"));
+  const binary = join(fakeBin, "ai-workspace");
+  const prevPath = process.env.PATH ?? "";
+  await writeFile(binary, "#!/bin/sh\necho 'ai-workspace 1.5.0'\n", { mode: 0o755 });
+  await chmod(binary, 0o755);
+  process.env.PATH = fakeBin + delimiter + prevPath;
+  const network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+  try {
+    const status = await worker.experimental_call("engine", { action: "status" });
+    expect(status).toMatchObject({
+      current: null,
+      systemInstall: { version: "1.5.0", location: "PATH", compatible: false },
+    });
+    expect(network).not.toHaveBeenCalled();
+
+    await writeFile(binary, "#!/bin/sh\necho 'ai-workspace 1.7.0'\n", { mode: 0o755 });
+    const updated = await worker.experimental_call("engine", { action: "status" });
+    expect(updated).toMatchObject({
+      current: null,
+      systemInstall: { version: "1.7.0", location: "PATH", compatible: true },
+    });
+  } finally {
+    process.env.PATH = prevPath;
+    network.mockRestore();
+    await worker.experimental_dispose();
+  }
+});
+
+test("surfaces sanitized stderr details when the engine command fails", async () => {
+  const root = await mkdtemp(join(tmpdir(), "aiw-stderr-"));
+  const id = randomUUID();
+  const dir = join(root, "engines", id);
+  const exe = process.platform === "win32" ? "ai-workspace.exe" : "ai-workspace";
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(root, "active.json"), JSON.stringify({ current: { id, version: "1.7.0" }, previous: null }));
+  const binPath = join(dir, exe);
+  if (process.platform === "win32") {
+    await copyFile(process.execPath, binPath);
+    const ac = new AbortController();
+    await expect(runEngine(root, root, ac.signal, ["--unknown-flag-aiw-test"])).rejects.toThrow(/bad option|unknown/i);
+  } else {
+    await writeFile(binPath, `#!/bin/sh\nprintf '\\033[31mError: failed at %s/workspace.db\\033[0m\\n' "${root}" >&2\nexit 1\n`, { mode: 0o755 });
+    await chmod(binPath, 0o755);
+    const ac = new AbortController();
+    let caught = "";
+    try {
+      await runEngine(root, root, ac.signal, ["init"]);
+    } catch (error) {
+      caught = error instanceof Error ? error.message : String(error);
+    }
+    expect(caught).toContain("Error: failed at <bb-data>/workspace.db");
+    expect(caught).not.toContain(root);
+    expect(caught).not.toContain("\u001b[");
+  }
+});
+
+test("ignores unrecognized system binary output and truncates oversized stderr", async () => {
+  const { worker } = await sandbox();
+  const fakeBin = await mkdtemp(join(tmpdir(), "aiw-otherbin-"));
+  const exe = process.platform === "win32" ? "ai-workspace.exe" : "ai-workspace";
+  const binary = join(fakeBin, exe);
+  const prevPath = process.env.PATH ?? "";
+  if (process.platform === "win32") {
+    await copyFile(process.execPath, binary);
+  } else {
+    await writeFile(binary, "#!/bin/sh\necho 'unrelated-cli 9.9.9'\n", { mode: 0o755 });
+    await chmod(binary, 0o755);
+  }
+  process.env.PATH = fakeBin + delimiter + prevPath;
+  try {
+    const status = await worker.experimental_call("engine", { action: "status" });
+    expect(status.current).toBeNull();
+    expect(status.systemInstall?.version).not.toBe("9.9.9");
+    if (status.systemInstall) expect(status.systemInstall.location).not.toBe("PATH");
+  } finally {
+    process.env.PATH = prevPath;
+    await worker.experimental_dispose();
+  }
+
+  const root = await mkdtemp(join(tmpdir(), "aiw-longerr-"));
+  const id = randomUUID();
+  const dir = join(root, "engines", id);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(root, "active.json"), JSON.stringify({ current: { id, version: "1.7.0" }, previous: null }));
+  const ac = new AbortController();
+  if (process.platform === "win32") {
+    // Missing binary falls back to sanitized error code rather than swallowing cause.
+    await expect(runEngine(root, root, ac.signal, ["init"])).rejects.toThrow(/code ENOENT/);
+  } else {
+    const longMsg = "X".repeat(320);
+    const binPath = join(dir, exe);
+    await writeFile(binPath, `#!/bin/sh\necho "${longMsg}" >&2\nexit 1\n`, { mode: 0o755 });
+    await chmod(binPath, 0o755);
+    let caught = "";
+    try {
+      await runEngine(root, root, ac.signal, ["init"]);
+    } catch (error) {
+      caught = error instanceof Error ? error.message : String(error);
+    }
+    const detail = /\(([^)]+)\)/.exec(caught)?.[1] ?? "";
+    expect(detail.length).toBe(238);
+    expect(detail.endsWith("…")).toBe(true);
   }
 });
 
@@ -103,10 +218,20 @@ test.runIf(process.env.AIW_NETWORK_TEST === "1")("installs, upgrades, rejects a 
     expect(entries.map((e: { document: string }) => e.document)).toEqual([plan]);
     const read = () => worker.experimental_call("context", { ...query, ref: entries[0].ref });
     expect((await read()).result).toBe("Published plan");
+
+    // Verify v0.2.0 host catalog listing + live MCP bridge read on the real 1.7.0 binary.
+    const catalog = await worker.experimental_call("catalog", { includeText: true });
+    expect(catalog.projects).toHaveLength(1);
+    expect(catalog.projects![0]!.documents).toHaveLength(1);
+    expect(catalog.projects![0]!.documents[0]!.text).toBe("Published plan");
+    const liveCatalogRead = await worker.experimental_call("catalog", { ref: catalog.projects![0]!.documents[0]!.ref });
+    expect(liveCatalogRead.result).toBe("Published plan");
+
     await worker.experimental_call("workspace", { source, action: {
       type: "manage", key, revision: view.revision, change: { type: "revoke", path: plan },
     } });
     await expect(read()).rejects.toThrow();
+    await expect(worker.experimental_call("catalog", { ref: catalog.projects![0]!.documents[0]!.ref })).rejects.toThrow();
 
     // The dependency picker lists all projects, but group access only includes current peers.
     const addProject = async (projectId: string, group: string) => {

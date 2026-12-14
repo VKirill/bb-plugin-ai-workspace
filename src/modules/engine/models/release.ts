@@ -1,4 +1,5 @@
 export const versionPattern = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
+export const MIN_ENGINE_VERSION = "1.7.0";
 
 const targets: Record<string, string> = {
   "darwin-arm64": "aarch64-apple-darwin.tar.gz",
@@ -19,6 +20,16 @@ export function newer(candidate: string, current: string) {
   const old = current.split(".").map(Number);
   const first = next.findIndex((value, i) => value !== old[i]);
   return first >= 0 && next[first] > old[first];
+}
+
+export function compatibleVersion(candidate: string) {
+  return versionPattern.test(candidate) && !newer(MIN_ENGINE_VERSION, candidate);
+}
+
+export function parseEngineVersion(stdout: string) {
+  const match = /^ai-workspace\s+(\S+)$/.exec(stdout.trim());
+  if (!match) return null;
+  return versionPattern.test(match[1]) ? match[1] : null;
 }
 
 export function checksum(manifest: string, name: string) {

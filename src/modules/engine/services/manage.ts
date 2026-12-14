@@ -1,9 +1,11 @@
 import type { Command, EngineStatus } from "../contract";
 import { archiveName, newer } from "../models/release";
 import { fetchArchive, latest } from "../repositories/github";
-import { activate, selection, stage } from "../repositories/installation";
+import { activate, detectSystemInstall, selection, stage } from "../repositories/installation";
 
 export async function manage(action: Command, root: string, temp: string, signal: AbortSignal): Promise<EngineStatus> {
+  const debug = process.env.LOG_LEVEL === "debug" || Boolean(process.env.DEBUG_FIX);
+  if (debug) console.debug("[FIX:engine] manage start", { action });
   const archive = archiveName(process.platform, process.arch);
   let state = await selection(root);
   let available: string | null = null;
@@ -21,10 +23,21 @@ export async function manage(action: Command, root: string, temp: string, signal
       await activate(root, state, signal);
     }
   }
-  return {
+  const systemInstall = await detectSystemInstall(root, signal);
+  const status: EngineStatus = {
     system: process.platform + " / " + process.arch,
     current: state?.current.version ?? null,
     previous: state?.previous?.version ?? null,
     latest: available,
+    systemInstall,
   };
+  if (debug) {
+    console.debug("[FIX:engine] manage complete", {
+      action,
+      current: status.current,
+      latest: status.latest,
+      systemInstall: status.systemInstall,
+    });
+  }
+  return status;
 }

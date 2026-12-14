@@ -1,17 +1,45 @@
 import { execFile } from "node:child_process";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { binaryPath, selection } from "../../engine/repositories/installation";
 
 const execute = promisify(execFile);
+const ansiPattern = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+const controlPattern = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
+
+function sanitizeDetail(raw: string, redactPaths: string[]) {
+  let clean = raw.replace(ansiPattern, "").replace(controlPattern, " ");
+  for (const target of redactPaths) {
+    if (!target) continue;
+    clean = clean.split(target).join("<bb-data>");
+    const resolved = resolve(target);
+    if (resolved !== target) clean = clean.split(resolved).join("<bb-data>");
+  }
+  clean = clean.replace(/\s+/g, " ").trim();
+  if (clean.length > 240) clean = clean.slice(0, 237) + "…";
+  return clean;
+}
+
+function extractFailureDetail(error: unknown, redactPaths: string[]) {
+  const err = error as NodeJS.ErrnoException & { stderr?: string | Buffer; killed?: boolean; signal?: string | null };
+  const stderrRaw = typeof err?.stderr === "string"
+    ? err.stderr
+    : Buffer.isBuffer(err?.stderr) ? err.stderr.toString("utf8") : "";
+  const fromStderr = sanitizeDetail(stderrRaw, redactPaths);
+  if (fromStderr) return fromStderr;
+  if (err?.killed || err?.signal === "SIGTERM") return "timeout";
+  if (typeof err?.code === "string" || typeof err?.code === "number") return "code " + String(err.code);
+  return "";
+}
 
 export async function engine(root: string, cwd: string, signal: AbortSignal, args: string[], input?: string) {
   const active = await selection(root);
   if (!active) throw new Error("Сначала установите AI Workspace на этой машине.");
-  const log = (state: string) => {
-    if (process.env.LOG_LEVEL === "debug") console.debug({ module: "workspace", action: args[0], state });
+  const debug = process.env.LOG_LEVEL === "debug" || Boolean(process.env.DEBUG_FIX);
+  const log = (state: string, extra?: Record<string, unknown>) => {
+    if (debug) console.debug("[FIX:workspace] engine", { action: args[0], state, ...(extra ?? {}) });
   };
-  log("start");
+  log("start", { argc: args.length, hasInput: input !== undefined });
   try {
     const running = execute(binaryPath(root, active.current), args, {
       cwd, timeout: 15000, windowsHide: true, maxBuffer: 1024 * 1024, signal,
@@ -25,11 +53,13 @@ export async function engine(root: string, cwd: string, signal: AbortSignal, arg
     // The scoped MCP bridge reads newline-delimited JSON until stdin closes.
     running.child.stdin?.on("error", () => log("stdin-closed")).end(input);
     const { stdout } = await running;
-    log("complete");
+    log("complete", { bytes: stdout.length });
     return stdout;
-  } catch {
-    log("failed");
+  } catch (error) {
     signal.throwIfAborted();
-    throw new Error("AI Workspace не выполнил операцию. Проверьте версию и обновите сведения.");
+    const detail = extractFailureDetail(error, [cwd, root]);
+    log("failed", { detail: detail || "unknown" });
+    const suffix = detail ? " (" + detail + ")" : "";
+    throw new Error("AI Workspace не выполнил операцию" + suffix + ". Проверьте версию и обновите сведения.");
   }
 }
