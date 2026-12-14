@@ -216,6 +216,17 @@
     background-color: var(--aiw-well);
   }
 
+  /* Compact 2x2 segmented grid for the narrow thread context card. */
+  .aiw-seg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--aiw-hairline);
+    border-radius: 9px;
+    background-color: var(--aiw-well);
+  }
+
   .aiw-seg-item {
     display: inline-flex;
     align-items: center;

@@ -43,10 +43,13 @@ test("previews implicit files but only submits the selected AIF revision", async
 
 async function chatPanel(access: (input: unknown) => string | Promise<string>) {
   const app = await loadPluginApp(() => import("../app"));
-  const segment = app.threadContextSegments.find(s => s.id === "workspace-access")!;
-  return renderSlot({ component: segment.details! }, {
+  expect(app.threadContextSegments).toHaveLength(0);
+  const item = app.threadContextItems.find(s => s.id === "workspace-access")!;
+  expect(item.banner).toBeNull();
+  expect(item.card?.kind).toBe("section");
+  const Section = item.card!.component;
+  return renderSlot({ component: Section }, {
     threadId: "first", environment: { id: "env" }, projectId: "example",
-    isExpanded: true, segments: [], onToggle: vi.fn(), toggleRef: vi.fn(), collapseRef: vi.fn(),
   }, { rpc: { access } });
 }
 

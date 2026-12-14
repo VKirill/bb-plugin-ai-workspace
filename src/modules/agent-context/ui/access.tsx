@@ -5,8 +5,8 @@ import type { contract } from "../../machines/contract";
 import type { Mode } from "../contract";
 
 const MODES: ReadonlyArray<{ value: Mode; label: string; hint: string }> = [
-  { value: "all", label: "Все машины", hint: "Все одобренные проекты со всех машин BB" },
-  { value: "groups", label: "Группы", hint: "Этот проект и общие группы со всех машин" },
+  { value: "all", label: "Все машины", hint: "Одобренные проекты со всех машин (офлайн из кэша BB)" },
+  { value: "groups", label: "Группы", hint: "Текущий проект и общие группы со всех машин" },
   { value: "project", label: "Этот проект", hint: "Только одобренные файлы текущего проекта" },
   { value: "off", label: "Выключено", hint: "Чтение AI Workspace в этом чате отключено" },
 ];
@@ -37,17 +37,17 @@ export function Access({ threadId }: { threadId: string }) {
   const activeMeta = MODES.find(item => item.value === mode);
 
   return (
-    <div data-bb-plugin="ai-workspace" className="min-w-0 space-y-2.5 px-3 py-2.5 text-xs">
+    <div data-bb-plugin="ai-workspace" className="min-w-0 space-y-2 py-1 text-xs">
       {mode === "pending" ? (
-        <div role="status" className="flex items-center gap-2 text-muted-foreground">
+        <div role="status" className="flex items-center gap-2 py-1 text-muted-foreground">
           <span className="aiw-dot aiw-dot-info" aria-hidden="true" />
           <span>Проверяю доступ…</span>
         </div>
       ) : mode === "unknown" ? (
-        <div className="aiw-inset flex flex-wrap items-center justify-between gap-2.5 p-2.5">
-          <div className="min-w-0 space-y-1">
+        <div className="aiw-inset space-y-2 p-2.5">
+          <div className="space-y-1">
             <span className="aiw-pill aiw-pill-warning">Доступ неизвестен</span>
-            <p role="alert" className="text-xs text-muted-foreground">
+            <p role="alert" className="text-[11px] leading-snug text-muted-foreground">
               Агент по-прежнему может читать ранее открытые материалы.
             </p>
           </div>
@@ -61,14 +61,14 @@ export function Access({ threadId }: { threadId: string }) {
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <span id={labelId} className="font-medium text-foreground">Чтение в этом чате</span>
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <span id={labelId} className="font-medium text-foreground">Чтение в чате</span>
             <span className={mode === "off" ? "aiw-pill aiw-pill-muted" : "aiw-pill aiw-pill-success"}>
               {mode === "off" ? "Выключено" : "Активно"}
             </span>
           </div>
-          <div role="radiogroup" aria-labelledby={labelId} className="aiw-seg">
+          <div role="radiogroup" aria-labelledby={labelId} className="aiw-seg-grid">
             {MODES.map(item => {
               const selected = mode === item.value;
               return (
@@ -79,7 +79,7 @@ export function Access({ threadId }: { threadId: string }) {
                   aria-checked={selected}
                   aria-pressed={selected}
                   title={item.hint}
-                  className="aiw-seg-item"
+                  className="aiw-seg-item justify-center text-center"
                   onClick={() => { if (!selected) void refresh(item.value); }}
                 >
                   {item.label}
@@ -87,12 +87,11 @@ export function Access({ threadId }: { threadId: string }) {
               );
             })}
           </div>
-        </div>
+        </>
       )}
-      <p className="leading-relaxed text-muted-foreground">
-        {activeMeta ? activeMeta.hint + ". " : ""}
-        Агент читает только одобренные документы и заметки · офлайн-машины отдаются из кэша сервера BB.
-      </p>
+      {activeMeta && (
+        <p className="text-[11px] leading-snug text-muted-foreground">{activeMeta.hint}</p>
+      )}
     </div>
   );
 }
