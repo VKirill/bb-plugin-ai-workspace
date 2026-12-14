@@ -54,11 +54,11 @@ test("chat control starts with cross-machine all mode and updates only the curre
   const access = vi.fn((input: unknown) => (input as { mode?: string }).mode ?? "all");
   const ui = await chatPanel(access);
   try {
-    const control = await ui.findByRole("combobox") as HTMLSelectElement;
-    await waitFor(() => expect(control.disabled).toBe(false));
-    expect(control.value).toBe("all");
-    fireEvent.change(control, { target: { value: "project" } });
-    await waitFor(() => expect(control.value).toBe("project"));
+    const allRadio = await ui.findByRole("radio", { name: "Все машины" });
+    expect(allRadio.getAttribute("aria-checked")).toBe("true");
+    const projectRadio = ui.getByRole("radio", { name: "Этот проект" });
+    fireEvent.click(projectRadio);
+    await waitFor(() => expect(ui.getByRole("radio", { name: "Этот проект" }).getAttribute("aria-checked")).toBe("true"));
     expect(access).toHaveBeenLastCalledWith({ threadId: "first", mode: "project" });
   } finally { ui.unmount(); }
 });
@@ -68,9 +68,10 @@ test("failed access lookup stays unknown until a retry confirms the saved grant"
   const ui = await chatPanel(access);
   try {
     await ui.findByRole("alert");
-    expect(ui.queryByRole("combobox")).toBeNull();
+    expect(ui.queryByRole("radiogroup")).toBeNull();
     fireEvent.click(ui.getByRole("button", { name: "Повторить" }));
-    expect((await ui.findByRole("combobox") as HTMLSelectElement).value).toBe("groups");
+    const groupsRadio = await ui.findByRole("radio", { name: "Группы" });
+    expect(groupsRadio.getAttribute("aria-checked")).toBe("true");
     expect(ui.queryByRole("alert")).toBeNull();
     expect(access.mock.calls).toEqual([[{ threadId: "first" }], [{ threadId: "first" }]]);
   } finally { ui.unmount(); }
@@ -81,13 +82,14 @@ test("a failed change does not claim that access is off; revocation can be retri
     .mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce("off");
   const ui = await chatPanel(access);
   try {
-    const control = await ui.findByRole("combobox") as HTMLSelectElement;
-    await waitFor(() => expect(control.value).toBe("groups"));
-    fireEvent.change(control, { target: { value: "off" } });
+    const groupsRadio = await ui.findByRole("radio", { name: "Группы" });
+    expect(groupsRadio.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(ui.getByRole("radio", { name: "Выключено" }));
     await ui.findByRole("alert");
-    expect(ui.queryByRole("combobox")).toBeNull();
+    expect(ui.queryByRole("radiogroup")).toBeNull();
     fireEvent.click(ui.getByRole("button", { name: "Отключить доступ" }));
-    expect((await ui.findByRole("combobox") as HTMLSelectElement).value).toBe("off");
+    const offRadio = await ui.findByRole("radio", { name: "Выключено" });
+    expect(offRadio.getAttribute("aria-checked")).toBe("true");
     expect(access).toHaveBeenLastCalledWith({ threadId: "first", mode: "off" });
   } finally { ui.unmount(); }
 });

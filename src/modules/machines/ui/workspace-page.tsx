@@ -39,6 +39,7 @@ export function WorkspacePage() {
       if (request.current === id) setBusy(false);
     }
   }, [rpc]);
+
   useEffect(() => {
     void refresh();
     return () => { request.current++; };
@@ -64,32 +65,75 @@ export function WorkspacePage() {
     }
   }
 
+  const onlineCount = machines.filter(m => m.online).length;
+
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-8">
-        <header className="space-y-1">
-          <h1 className="text-xl font-semibold">AI Workspace</h1>
-          <p className="text-sm text-muted-foreground">Управление оригинальной программой на машинах BB</p>
+    <div data-bb-plugin="ai-workspace" className="aiw-shell h-full overflow-y-auto">
+      <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+        <header className="aiw-strip flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            <h1 className="text-xl font-medium tracking-tight text-foreground">AI Workspace</h1>
+            <p className="text-xs text-muted-foreground">
+              Изолированное ядро и сквозная база знаний по машинам BB
+            </p>
+          </div>
+          <Button size="sm" variant="outline" className="aiw-raised" disabled={busy} onClick={refresh}>
+            Обновить список
+          </Button>
         </header>
+
         <section className="aiw-panel">
           <div className="aiw-panel-head justify-between">
-            <h2 className="text-sm font-semibold">Машины</h2>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={refresh}>Обновить список</Button>
+            <h2 className="text-sm font-medium text-foreground">Машины</h2>
+            {machines.length > 0 && (
+              <span className="aiw-pill aiw-pill-muted font-mono tabular-nums">
+                в сети: {onlineCount}/{machines.length}
+              </span>
+            )}
           </div>
-          <div className="aiw-panel-body flex flex-wrap gap-2">
-            {machines.map(machine => (
-              <Button key={machine.id} variant={selected?.id === machine.id ? "default" : "outline"}
-                className="h-auto max-w-full whitespace-normal break-words py-2"
-                aria-pressed={selected?.id === machine.id} disabled={busy || !machine.online}
-                onClick={() => run(machine, "status")}>
-                {machine.name}{machine.online ? "" : " · не в сети"}
-              </Button>
-            ))}
+          <div className="aiw-panel-body">
+            {machines.length > 0 ? (
+              <div className="aiw-seg" role="group" aria-label="Машины BB">
+                {machines.map(machine => {
+                  const active = selected?.id === machine.id;
+                  return (
+                    <button
+                      key={machine.id}
+                      type="button"
+                      className="aiw-seg-item max-w-full whitespace-normal break-words text-left"
+                      aria-pressed={active}
+                      disabled={busy || !machine.online}
+                      onClick={() => run(machine, "status")}
+                    >
+                      <span
+                        className={machine.online ? "aiw-dot aiw-dot-online" : "aiw-dot aiw-dot-offline"}
+                        aria-hidden="true"
+                      />
+                      <span>{machine.name}{machine.online ? "" : " · не в сети"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">В BB пока нет подключённых постоянных машин.</p>
+            )}
           </div>
         </section>
-        <p role="status" aria-live="polite" className="break-words text-sm text-muted-foreground">{message}</p>
-        {selected && state && <EngineCard name={selected.name} state={state} busy={busy}
-          run={action => run(selected, action)} />}
+
+        {message && (
+          <p role="status" aria-live="polite" className="break-words px-1 text-xs text-muted-foreground">
+            {message}
+          </p>
+        )}
+
+        {selected && state && (
+          <EngineCard
+            name={selected.name}
+            state={state}
+            busy={busy}
+            run={action => run(selected, action)}
+          />
+        )}
         {selected && state?.current && <Projects key={selected.id} hostId={selected.id} />}
       </div>
     </div>
